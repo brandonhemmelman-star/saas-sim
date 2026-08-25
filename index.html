@@ -1,0 +1,1661 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>SaaS Sim — Phase 0 Prototype (Seed &rarr; Series A)</title>
+<style>
+  :root {
+    --bg: #0f1420; --panel: #171d2e; --panel2: #1e263b; --border: #2a3450;
+    --text: #e6ebf5; --dim: #8b96b3; --green: #4ade80; --red: #f87171;
+    --yellow: #fbbf24; --accent: #60a5fa;
+  }
+  * { box-sizing: border-box; }
+  body {
+    background: var(--bg); color: var(--text); font-family: 'Segoe UI', system-ui, sans-serif;
+    margin: 0; padding: 24px; line-height: 1.4;
+  }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .sub { color: var(--dim); font-size: 13px; margin-bottom: 20px; }
+  .top-bar {
+    display: flex; justify-content: space-between; align-items: center;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+    padding: 14px 20px; margin-bottom: 18px; flex-wrap: wrap; gap: 12px;
+  }
+  .top-bar .stat { text-align: center; }
+  .top-bar .stat .label { font-size: 11px; color: var(--dim); text-transform: uppercase; letter-spacing: .05em; }
+  .top-bar .stat .value { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .grid { display: grid; grid-template-columns: 1.3fr 1fr; gap: 18px; }
+  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+  .panel {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 18px;
+    margin-bottom: 18px;
+  }
+  .panel h2 { font-size: 14px; margin: 0 0 12px; color: var(--dim); text-transform: uppercase; letter-spacing: .05em; }
+  .dash-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+  .metric { background: var(--panel2); border-radius: 8px; padding: 10px 12px; }
+  .metric .label { font-size: 11px; color: var(--dim); }
+  .metric .value { font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; margin-top: 2px; }
+  .good { color: var(--green); } .bad { color: var(--red); } .warn { color: var(--yellow); }
+  .track { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .track:last-child { border-bottom: none; }
+  .track .name { flex: 1; }
+  .track .name b { display: block; font-size: 14px; }
+  .track .name span { font-size: 12px; color: var(--dim); }
+  .track .name .neglect-warn { display: block; font-size: 11px; color: var(--yellow); margin-top: 3px; }
+  .track .level { font-size: 15px; font-weight: 700; min-width: 26px; text-align: center; }
+  .track button {
+    width: 30px; height: 30px; border-radius: 6px; border: 1px solid var(--border);
+    background: var(--panel2); color: var(--text); font-size: 16px; cursor: pointer;
+  }
+  .track button:disabled { opacity: .3; cursor: not-allowed; }
+  .track button:hover:not(:disabled) { background: var(--accent); border-color: var(--accent); }
+  .points-left { font-size: 13px; color: var(--dim); margin-top: 10px; }
+  #advanceBtn {
+    width: 100%; margin-top: 14px; padding: 12px; border: none; border-radius: 8px;
+    background: var(--accent); color: #0a0e18; font-weight: 700; font-size: 14px; cursor: pointer;
+  }
+  #advanceBtn:hover { filter: brightness(1.1); }
+  #log { max-height: 260px; overflow-y: auto; font-size: 13px; }
+  #log .entry { padding: 6px 0; border-bottom: 1px solid var(--border); color: var(--dim); }
+  #log .entry b { color: var(--text); }
+  #log .macro { color: var(--yellow); }
+  #log .firedrill { color: var(--accent); }
+  #log .loss { color: var(--red); }
+  #log .win { color: var(--green); }
+  .overlay {
+    position: fixed; inset: 0; background: rgba(5,7,12,.85); display: none;
+    align-items: center; justify-content: center; z-index: 50; padding: 20px;
+  }
+  .overlay.show { display: flex; }
+  .modal {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+    max-width: 520px; width: 100%; padding: 24px;
+  }
+  .modal h3 { margin: 0 0 6px; font-size: 17px; }
+  .modal .tag { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--dim); margin-bottom: 12px; }
+  .modal p.desc { color: var(--dim); font-size: 14px; margin-bottom: 18px; }
+  .choice {
+    display: block; width: 100%; text-align: left; background: var(--panel2);
+    border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; margin-bottom: 10px;
+    color: var(--text); cursor: pointer; font-size: 14px;
+  }
+  .choice:hover { border-color: var(--accent); }
+  .choice small { display: block; color: var(--dim); margin-top: 3px; }
+  .end-modal h2 { font-size: 22px; margin-bottom: 6px; }
+  .end-modal .verdict { font-size: 15px; margin-bottom: 14px; color: var(--dim); }
+  .end-modal .postmortem { background: var(--panel2); border-radius: 8px; padding: 14px; margin-bottom: 16px; font-size: 14px; }
+  #resetBtn {
+    padding: 10px 18px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel2);
+    color: var(--text); cursor: pointer; font-size: 14px;
+  }
+  .pnl-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .pnl-table td { padding: 7px 4px; border-bottom: 1px solid var(--border); }
+  .pnl-table td:last-child { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+  .pnl-table tr.indent td:first-child { padding-left: 18px; color: var(--dim); font-weight: 400; }
+  .pnl-table tr.subtotal td { font-weight: 700; border-top: 1px solid var(--border); }
+  .pnl-table tr.subtotal.good td:last-child { color: var(--green); }
+  .pnl-table tr.subtotal.bad td:last-child { color: var(--red); }
+  .pnl-caption { font-size: 11px; color: var(--dim); text-transform: uppercase; letter-spacing: .05em; margin-bottom: 10px; }
+  .pnl-footnote { font-size: 11px; color: var(--dim); margin-top: 8px; font-style: italic; }
+  .time-modal { text-align: center; }
+  .time-label { font-size: 15px; color: var(--dim); margin-bottom: 18px; min-height: 20px; }
+  .progress-track { width: 100%; height: 10px; background: var(--panel2); border-radius: 6px; overflow: hidden; border: 1px solid var(--border); }
+  .progress-fill { height: 100%; width: 0%; background: var(--accent); transition: width .4s ease; }
+  .macro-flash {
+    margin-top: 18px; padding: 14px; border-radius: 8px; background: rgba(251,191,36,.12);
+    border: 1px solid var(--yellow); color: var(--yellow); font-size: 14px; text-align: left;
+    display: none; opacity: 0; transition: opacity .3s ease;
+  }
+  .macro-flash.show { display: block; opacity: 1; }
+  .log-delta { color: var(--dim); font-size: 12px; }
+  .vitals-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; align-items: start; }
+  @media (max-width: 900px) { .vitals-grid { grid-template-columns: 1fr; } }
+  .vital-block { display: flex; flex-direction: column; align-items: center; text-align: center; }
+  .vital-label { font-size: 11px; color: var(--dim); text-transform: uppercase; letter-spacing: .05em; margin-bottom: 10px; }
+  .vital-caption { font-size: 12px; color: var(--dim); margin-top: 8px; line-height: 1.5; }
+  .vital-caption b { color: var(--text); }
+  .vital-caption .good { color: var(--green); }
+  .arr-bar-wrap { width: 100%; padding: 6px 4px 0; }
+  .arr-progress-track { position: relative; width: 100%; height: 16px; background: var(--panel2); border-radius: 8px; border: 1px solid var(--border); }
+  .arr-progress-fill { position: absolute; left: 0; top: 0; height: 100%; width: 0%; border-radius: 8px 0 0 8px; background: var(--accent); transition: width .4s ease; }
+  .arr-gate-marker { position: absolute; top: -5px; bottom: -5px; width: 2px; background: var(--text); opacity: .55; left: 100%; }
+  .gate-compact-row { display: flex; flex-wrap: wrap; gap: 5px; justify-content: center; margin-top: 10px; }
+  .gate-compact-chip { font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 12px; background: var(--panel2); border: 1px solid var(--border); cursor: default; }
+  .gate-compact-chip.good { color: var(--green); border-color: rgba(74,222,128,0.4); }
+  .gate-compact-chip.bad { color: var(--red); border-color: rgba(248,113,113,0.4); }
+  .metric-delta { font-size: 11px; font-weight: 600; margin-left: 4px; }
+  .metric-delta.good { color: var(--green); } .metric-delta.bad { color: var(--red); }
+  .modal.wide { max-width: 640px; }
+  .qr-flavor { font-size: 15px; margin-bottom: 14px; color: var(--dim); }
+  .qr-continue-btn {
+    width: 100%; margin-top: 16px; padding: 12px; border: none; border-radius: 8px;
+    background: var(--accent); color: #0a0e18; font-weight: 700; font-size: 14px; cursor: pointer;
+  }
+  .qr-continue-btn:hover { filter: brightness(1.1); }
+  .qr-events { margin-bottom: 16px; }
+  .qr-events-label { font-size: 11px; color: var(--dim); text-transform: uppercase; letter-spacing: .05em; margin-bottom: 8px; }
+  .qr-event-line { font-size: 13px; color: var(--dim); padding: 9px 12px; border-radius: 6px; background: var(--panel2); margin-bottom: 6px; border-left: 3px solid var(--border); }
+  .qr-event-line b { color: var(--text); }
+  .qr-event-line.macro { border-left-color: var(--yellow); }
+  .qr-event-line.firedrill { border-left-color: var(--accent); }
+  .qr-no-events { color: var(--dim); font-size: 13px; font-style: italic; margin-bottom: 8px; }
+  .qr-nav-row { display: flex; align-items: center; gap: 10px; margin-top: 18px; }
+  .qr-nav-btn { padding: 10px 16px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel2); color: var(--text); cursor: pointer; font-size: 14px; font-weight: 600; }
+  .qr-nav-btn:hover:not(:disabled) { border-color: var(--accent); }
+  .qr-nav-btn:disabled { opacity: .35; cursor: not-allowed; }
+  .qr-page-indicator { flex: 1; text-align: center; font-size: 12px; color: var(--dim); text-transform: uppercase; letter-spacing: .05em; }
+  .qr-nav-row .qr-continue-btn { width: auto; flex: 1; margin-top: 0; }
+  .gate-checklist { margin-bottom: 14px; background: var(--panel2); border-radius: 8px; padding: 4px 12px; }
+  .gate-check-row { display: flex; align-items: center; gap: 8px; padding: 8px 0; font-size: 13px; border-bottom: 1px solid var(--border); }
+  .gate-check-row:last-child { border-bottom: none; }
+  .gate-check-icon { font-weight: 700; width: 14px; text-align: center; }
+  .gate-check-row.good .gate-check-icon { color: var(--green); }
+  .gate-check-row.bad .gate-check-icon { color: var(--red); }
+  .gate-check-label { flex: 1; color: var(--dim); }
+  .gate-check-value { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .gate-check-need { font-weight: 400; color: var(--dim); font-size: 12px; }
+  .gate-check-gap { color: var(--red); font-size: 12px; margin-left: 4px; white-space: nowrap; }
+  .main-grid { display: grid; grid-template-columns: 1fr 1.25fr 1fr; gap: 18px; align-items: start; }
+  .main-grid .col-left { grid-column: 1; }
+  .main-grid .col-center { grid-column: 2; }
+  .main-grid .col-right { grid-column: 3; }
+  @media (max-width: 980px) {
+    .main-grid { grid-template-columns: 1fr; }
+    .main-grid .col-left { grid-column: 1; order: 2; }
+    .main-grid .col-center { grid-column: 1; order: 1; }
+    .main-grid .col-right { grid-column: 1; order: 3; }
+  }
+  .allocation-panel { border-color: var(--accent); box-shadow: 0 0 0 1px rgba(96,165,250,0.15); }
+  .allocation-btn-row { display: flex; gap: 10px; margin-top: 14px; }
+  .allocation-btn-row #advanceBtn { margin-top: 0; flex: 1; }
+  .reset-points-btn {
+    padding: 0 16px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel2);
+    color: var(--dim); cursor: pointer; font-size: 14px; font-weight: 600;
+  }
+  .reset-points-btn:hover:not(:disabled) { border-color: var(--red); color: var(--red); }
+  .reset-points-btn:disabled { opacity: .35; cursor: not-allowed; }
+  .points-warning { color: var(--yellow); font-weight: 600; }
+  .sound-toggle {
+    background: none; border: 1px solid var(--border); border-radius: 6px; color: var(--dim);
+    font-size: 13px; padding: 3px 8px; margin-left: 10px; cursor: pointer; vertical-align: middle;
+  }
+  .sound-toggle:hover { border-color: var(--accent); color: var(--text); }
+  button { transition: transform 0.08s ease; }
+  button:active:not(:disabled) { transform: scale(0.94); }
+  @keyframes modalPop { from { opacity: 0; transform: scale(0.95) translateY(6px); } to { opacity: 1; transform: scale(1) translateY(0); } }
+  .overlay.show .modal { animation: modalPop 0.2s ease-out; }
+  @keyframes statFlash { 0% { background: rgba(96,165,250,0.3); } 100% { background: transparent; } }
+  .stat-flash .stat .value { animation: statFlash 0.9s ease-out; border-radius: 4px; }
+  @keyframes winGlow { 0%, 100% { text-shadow: 0 0 0 rgba(74,222,128,0); } 50% { text-shadow: 0 0 16px rgba(74,222,128,0.55); } }
+  .end-modal h2.good { animation: winGlow 1.6s ease-in-out infinite; }
+</style>
+</head>
+<body>
+
+<h1>SaaS Sim — Phase 0 Prototype</h1>
+<div class="sub">Founder mode &middot; Seed &rarr; Series A gate &middot; 6 quarters
+  <button id="soundToggleBtn" class="sound-toggle" onclick="toggleSound()" title="Toggle sound">&#128266;</button>
+</div>
+
+<div class="top-bar" id="topBar"></div>
+
+<div class="panel">
+  <h2>Company Vitals</h2>
+  <div class="vitals-grid">
+    <div class="vital-block">
+      <div class="vital-label">Cash Reserves</div>
+      <svg id="cashTankSvg" viewBox="0 0 80 150" width="80" height="150"></svg>
+      <div class="vital-caption" id="cashTankCaption"></div>
+    </div>
+    <div class="vital-block">
+      <div class="vital-label">Runway Forecast</div>
+      <svg id="runwaySvg" viewBox="0 0 220 130" width="220" height="130"></svg>
+      <div class="vital-caption" id="runwayCaption"></div>
+    </div>
+    <div class="vital-block">
+      <div class="vital-label">Series A Gate</div>
+      <div class="arr-bar-wrap">
+        <div class="arr-progress-track">
+          <div class="arr-progress-fill" id="arrProgressFill"></div>
+          <div class="arr-gate-marker" id="arrGateMarker"></div>
+        </div>
+      </div>
+      <div class="vital-caption" id="arrCaption"></div>
+      <div id="gateStatusChips"></div>
+    </div>
+  </div>
+</div>
+
+<div class="main-grid">
+  <div class="col-left">
+    <div class="panel">
+      <h2>Growth &amp; Retention</h2>
+      <div class="dash-grid" id="dashGrid"></div>
+    </div>
+    <div class="panel">
+      <h2>GTM &amp; Unit Economics</h2>
+      <div class="dash-grid" id="gtmGrid"></div>
+    </div>
+  </div>
+  <div class="col-center">
+    <div class="panel allocation-panel">
+      <h2>Strategic Allocation — Quarter <span id="qNum"></span></h2>
+      <div id="tracks"></div>
+      <div class="points-left" id="pointsLeft"></div>
+      <div class="allocation-btn-row">
+        <button id="resetPointsBtn" class="reset-points-btn" onclick="resetPendingPoints()">Reset</button>
+        <button id="advanceBtn">Commit &amp; Advance Quarter</button>
+      </div>
+    </div>
+  </div>
+  <div class="col-right">
+    <div class="panel">
+      <h2>Quarterly P&amp;L</h2>
+      <div id="pnlTable"></div>
+    </div>
+    <div class="panel">
+      <h2>Balance Sheet</h2>
+      <div id="balanceSheetTable"></div>
+    </div>
+  </div>
+</div>
+
+<div class="panel">
+  <h2>Quarterly Log</h2>
+  <div id="log"></div>
+</div>
+
+<div class="overlay" id="timeOverlay">
+  <div class="modal time-modal">
+    <div class="time-label" id="timeLabel">Running the quarter&hellip;</div>
+    <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+    <div class="macro-flash" id="macroFlash"></div>
+  </div>
+</div>
+
+<div class="overlay" id="firedrillOverlay">
+  <div class="modal" id="firedrillModal"></div>
+</div>
+
+<div class="overlay" id="endOverlay">
+  <div class="modal end-modal" id="endModal"></div>
+</div>
+
+<div class="overlay" id="quarterReviewOverlay">
+  <div class="modal wide" id="quarterReviewModal"></div>
+</div>
+
+<script>
+/* =========================================================
+   TUNABLE CONSTANTS — change these to rebalance the game
+   ========================================================= */
+const CONFIG = {
+  startCash: 1600000,
+  startMRR: 15000,          // ARR ~$180K — early stage bucket
+  baseOverheadMonthly: 25000,
+  trackCostMonthly: { product: 8000, sales: 10000, cs: 7000, ops: 4000 },
+  pointsPerQuarter: 3,
+  maxQuarters: 6,
+  baseChurnQuarterly: 0.15, // simplified quarterly abstraction of real ~6.5%/mo early-stage churn
+  seriesAGate: { arr: 1200000, growthPct: 15, nrr: 100, investorConfidence: 50 },
+  firedrillBaseChance: 0.45,
+  macroBaseChance: 0.30,
+  hostingCostPct: 0.08,     // infra/hosting as a share of revenue (COGS)
+  startARPA: 500,           // avg revenue per account/month at kickoff
+};
+
+/* =========================================================
+   STATE
+   ========================================================= */
+let state = null;
+let confirmSkipPoints = false; // UI-only transient flag (not game state) — set when the player
+                                // clicks Commit with points unallocated, cleared by any allocation
+                                // change or once they confirm by clicking again
+
+function freshState() {
+  return {
+    quarter: 0,
+    cash: CONFIG.startCash,
+    mrr: CONFIG.startMRR,
+    techDebt: 20,
+    nps: 50,
+    investorConfidence: 60,
+    tracks: { product: 1, sales: 1, cs: 1, ops: 1 },
+    pending: { product: 0, sales: 0, cs: 0, ops: 0 },
+    neglectStreak: { product: 0, sales: 0, cs: 0, ops: 0 }, // consecutive quarters with zero new investment
+    pointsRemaining: CONFIG.pointsPerQuarter,
+    macro: { growthMult: 1, churnAdd: 0, confidenceDrift: 0, rateHikeQuartersLeft: 0 },
+    lastGrowthPct: 0,
+    churnHistory: [],
+    log: [],
+    over: false,
+    // GTM / P&L state
+    customers: Math.round(CONFIG.startMRR / CONFIG.startARPA),
+    lastARPA: CONFIG.startARPA,
+    lastCAC: null,
+    lastLTV: null,
+    lastLTVCAC: null,
+    lastCACPayback: null,
+    lastGRR: 100,
+    lastChurn: CONFIG.baseChurnQuarterly,
+    lastPnL: null,
+    prevQuarterSnapshot: null, // set at the top of finishQuarterMath(); powers QoQ deltas in the review slideshow
+    maxCashSeen: CONFIG.startCash, // rendering aid only (cash tank scale) — never read by game math
+    pendingEventLogs: [], // this quarter's macro/firedrill narratives, held back until quarter close
+                           // so they can be logged (and shown in the review modal) before the summary line
+  };
+}
+
+/* =========================================================
+   TRACK NAMES — shared display labels, used by render() and firedrill
+   effects that need to name a track (e.g. a board-mandated reallocation)
+   ========================================================= */
+const TRACK_NAMES = { product: 'Product', sales: 'Sales & Marketing', cs: 'Customer Success', ops: 'Ops / Efficiency' };
+
+/* =========================================================
+   FIREDRILL POOL
+   ========================================================= */
+// Each option's effect() mutates state and RETURNS a short narrative string — it does not log
+// directly. resolveFiredrill() combines that narrative with the actual before/after stat deltas
+// into a single log line, instead of two separate lines that both describe the same event.
+const FIREDRILLS = [
+  {
+    id: 'churn_risk_call', title: 'A major customer is on the line — threatening to churn',
+    tag: 'Firedrill · Customer',
+    desc: 'Your biggest logo just told support they are evaluating a competitor. They want an answer this week, not next quarter.',
+    weight: s => 1 + (s.nps < 50 ? 1.5 : 0),
+    options: [
+      { label: 'Founder jumps on the call personally', sub: 'Costs a one-time concession, but you can usually save it.',
+        effect: s => { s.cash -= 15000; s.nps += 2; return 'You saved the account, but it cost a pricing concession.'; } },
+      { label: 'Hand it to Customer Success', sub: 'Works if CS is staffed up; risky if not.',
+        effect: s => {
+          if (s.tracks.cs >= 3) { s.nps += 3; return 'CS handled it cleanly — the account renewed.'; }
+          s.mrr *= 0.97; s.nps -= 5; return 'CS was stretched thin. The account churned.';
+        } },
+      { label: 'Let it go — not worth the distraction', sub: 'Saves time, costs revenue and morale.',
+        effect: s => { s.mrr *= 0.97; s.nps -= 3; return 'You let the account walk.'; } },
+    ],
+  },
+  {
+    id: 'outage', title: 'Production outage — the app is down',
+    tag: 'Firedrill · Product',
+    desc: 'Core service is down during business hours. Customers are noticing.',
+    weight: s => 1 + (s.techDebt > 50 ? 2 : 0),
+    options: [
+      { label: 'All-hands fire drill', sub: 'Diverts the team but resolves it cleanly.',
+        effect: s => { s.techDebt = Math.max(0, s.techDebt - 5); return 'Outage fixed fast — full team pulled in.'; } },
+      { label: 'Patch and pray', sub: 'Quick fix, uncertain outcome.',
+        effect: s => {
+          if (Math.random() < 0.5) return 'The quick patch held.';
+          s.nps -= 10; s.macro.churnAdd += 0.02; return 'The patch didn\'t hold — customers noticed.';
+        } },
+      { label: 'Deprioritize it — ship the roadmap instead', sub: 'Tech debt keeps compounding.',
+        effect: s => { s.techDebt = Math.min(100, s.techDebt + 10); s.nps -= 8; return 'You shipped features instead. The outage lingers in customers\' minds.'; } },
+    ],
+  },
+  {
+    id: 'engineer_quits', title: 'A key engineer resigns — no notice',
+    tag: 'Firedrill · Team',
+    desc: 'Your most senior engineer just handed in their resignation, effective in two weeks.',
+    weight: s => 1 + (s.tracks.sales > s.tracks.product + 1 ? 1 : 0),
+    options: [
+      { label: 'Counter-offer to retain them', sub: 'Costs ongoing burn.',
+        effect: s => { s.cash -= 20000; return 'You retained them with a counter-offer — expensive, but the team is intact.'; } },
+      { label: 'Let them go, backfill quickly', sub: 'Temporary product slowdown.',
+        effect: s => { s.techDebt = Math.min(100, s.techDebt + 6); return 'They left. Backfilling is underway — product velocity dipped this quarter.'; } },
+      { label: 'Let them go, don\'t backfill yet', sub: 'Saves cash, product suffers longer.',
+        effect: s => { s.techDebt = Math.min(100, s.techDebt + 12); s.cash += 20000; return 'You saved the cash. Product output is thin until you reinvest.'; } },
+    ],
+  },
+  {
+    id: 'viral_moment', title: 'A viral moment — signups are spiking',
+    tag: 'Firedrill · Opportunity',
+    desc: 'Someone with a big audience just posted about you. Traffic and signups are spiking right now.',
+    weight: s => s.techDebt > 70 ? 0.2 : 0.8, // buried in tech debt = you barely notice the opportunity, let alone capture it
+    options: [
+      { label: 'Scale to capture it', sub: 'Big upside if product can handle it, risk if not.',
+        effect: s => {
+          if (s.tracks.product >= 3) { s.mrr += 8000; return 'The surge converted — nice bump to MRR.'; }
+          s.nps -= 6; s.techDebt = Math.min(100, s.techDebt + 8); return 'The surge overwhelmed the product. Rocky experience for new users.';
+        } },
+      { label: 'Manage it gently', sub: 'Smaller, safer gain.',
+        effect: s => { s.mrr += 3000; return 'You throttled the rollout — modest, safe gain.'; } },
+      { label: 'Can\'t capture it right now', sub: 'Missed opportunity.',
+        effect: s => { s.nps -= 2; return 'You couldn\'t move fast enough. The moment passed.'; } },
+    ],
+  },
+  {
+    id: 'price_undercut', title: 'A competitor just undercut your price',
+    tag: 'Firedrill · Competitive',
+    desc: 'A well-funded competitor dropped their price 30% this morning. Prospects are asking why you cost more.',
+    weight: s => 1,
+    options: [
+      { label: 'Match the price cut', sub: 'Slows growth this quarter.',
+        effect: s => { s.macro.growthMult *= 0.85; return 'You matched the price cut — growth slowed to protect share.'; } },
+      { label: 'Hold firm on value', sub: 'Fine if product is strong, costly if not.',
+        effect: s => {
+          if (s.tracks.product < 3) { s.macro.churnAdd += 0.02; return 'Without a strong product story, some customers left for the cheaper option.'; }
+          return 'Your product story held. No material impact.';
+        } },
+      { label: 'Counter with a feature push', sub: 'Only works if you have product capacity to spare.',
+        effect: s => { s.techDebt = Math.min(100, s.techDebt + 4); return 'You rushed a competitive feature out the door.'; } },
+    ],
+  },
+  {
+    id: 'missed_window', title: 'A competitor just shipped the feature you\'ve been delaying',
+    tag: 'Firedrill · Product · Missed Opportunity',
+    desc: 'It\'s been on your roadmap for two quarters, buried under tech debt cleanup. A competitor shipped it first.',
+    weight: s => s.techDebt > 65 ? 1 + (s.techDebt - 65) / 20 : 0, // only possible once tech debt is genuinely out of hand
+    options: [
+      { label: 'Rush a competing version', sub: 'Ships fast, adds more debt — and eats into next quarter\'s planning.',
+        effect: s => {
+          s.techDebt = Math.min(100, s.techDebt + 8); s.mrr *= 0.99;
+          let extra = '';
+          if (s.pointsRemaining > 0) { s.pointsRemaining -= 1; extra = ' The scramble cost you a point of next quarter\'s allocation budget.'; }
+          return 'You rushed out a competing feature. It works, barely.' + extra;
+        } },
+      { label: 'Hold the line on paying down debt instead', sub: 'No quick fix, but the foundation gets healthier.',
+        effect: s => { s.techDebt = Math.max(0, s.techDebt - 8); s.nps -= 3; return 'You stayed the course on tech debt. Some prospects noticed the feature gap.'; } },
+      { label: 'Reposition around what you already do better', sub: 'A marketing answer instead of a product one.',
+        effect: s => { s.nps -= 1; return 'You repositioned around your real strengths instead of chasing the feature.'; } },
+    ],
+  },
+  {
+    id: 'emergency_board', title: 'Emergency board meeting — confidence has cratered',
+    tag: 'Firedrill · Investor · Severe',
+    desc: 'The board is done waiting quietly. They want either a real change in direction or a credible reason to keep believing in the plan.',
+    weight: s => s.investorConfidence < 25 ? 2.5 : 0, // only possible once confidence is genuinely in crisis territory
+    options: [
+      { label: 'Accept a board-mandated pivot', sub: 'They reallocate your focus for you — buys trust, costs momentum.',
+        effect: s => {
+          s.investorConfidence += 10; s.macro.growthMult *= 0.7;
+          const keys = ['product', 'sales', 'cs', 'ops'];
+          let maxKey = keys[0], minKey = keys[0];
+          keys.forEach(k => { if (s.tracks[k] > s.tracks[maxKey]) maxKey = k; if (s.tracks[k] < s.tracks[minKey]) minKey = k; });
+          let extra = '';
+          if (maxKey !== minKey && s.tracks[maxKey] > 1) {
+            s.tracks[maxKey] -= 1; s.tracks[minKey] += 1;
+            extra = ` They moved a point of standing investment from ${TRACK_NAMES[maxKey]} to ${TRACK_NAMES[minKey]}.`;
+          }
+          return 'The board forced a pivot toward stability. It bought time and cost momentum.' + extra;
+        } },
+      { label: 'Fight for the current plan', sub: 'Risky — either rebuilds real trust or burns what\'s left of it.',
+        effect: s => {
+          if (s.lastGrowthPct >= 15) { s.investorConfidence += 15; return 'You made the case and the numbers backed you up. Confidence recovered.'; }
+          s.investorConfidence -= 15; return 'You made the case, but the numbers didn\'t back you up. Confidence cratered further.';
+        } },
+      { label: 'Take a dilutive emergency bridge', sub: 'Costs equity, buys real runway.',
+        effect: s => { s.cash += 150000; s.investorConfidence += 5; return 'You took a bridge on bad terms to survive. Dilutive, but you\'re still here.'; } },
+    ],
+  },
+  {
+    id: 'board_pressure', title: 'Surprise board check-in',
+    tag: 'Firedrill · Investor',
+    desc: 'An investor wants an unscheduled update call. They sound nervous.',
+    weight: s => 1 + (s.investorConfidence < 40 ? 2 : 0),
+    options: [
+      { label: 'Present the real numbers, unfiltered', sub: 'Builds durable trust either way.',
+        effect: s => { s.investorConfidence += (s.lastGrowthPct >= 15 ? 6 : -3); return 'You gave it to them straight.'; } },
+      { label: 'Spin the story a little', sub: 'Feels better now, worse if next quarter misses.',
+        effect: s => { s.investorConfidence += 5; s.macro.confidenceDrift -= 4; return 'You put a positive spin on it. That bill comes due later.'; } },
+      { label: 'Ask for patience and be transparent about risk', sub: 'Small dip now, more stable later.',
+        effect: s => { s.investorConfidence -= 2; return 'You asked for patience and laid out the risks plainly.'; } },
+    ],
+  },
+  {
+    id: 'security_scare', title: 'A security researcher flags a data exposure',
+    tag: 'Firedrill · Trust',
+    desc: 'Nothing has leaked publicly yet, but the flaw is real and the clock is ticking.',
+    weight: s => 1 + (s.techDebt > 50 ? 1.5 : 0),
+    options: [
+      { label: 'Full disclosure and fix', sub: 'Short-term hit, long-term trust.',
+        effect: s => { s.nps -= 5; s.techDebt = Math.max(0, s.techDebt - 10); s.investorConfidence += 2; return 'You disclosed and fixed it in the open. Painful, but credible.'; } },
+      { label: 'Quiet patch', sub: 'Fixes it, but the risk of it resurfacing remains.',
+        effect: s => { s.techDebt = Math.max(0, s.techDebt - 5); return 'Patched quietly. Hope it doesn\'t come back around.'; } },
+      { label: 'Downplay it', sub: 'Cheapest now, most dangerous later.',
+        effect: s => { s.techDebt = Math.min(100, s.techDebt + 5); return 'You downplayed it. The underlying issue is still there.'; } },
+    ],
+  },
+  {
+    id: 'hiring_freeze', title: 'Labor market shift',
+    tag: 'Firedrill · Team',
+    desc: 'The talent market just tightened — your open reqs are getting harder and pricier to fill.',
+    weight: s => 0.7,
+    options: [
+      { label: 'Push through anyway', sub: 'Costs more cash.',
+        effect: s => { s.cash -= 10000; return 'You paid up to hire in a tight market.'; } },
+      { label: 'Pause hiring plans this quarter', sub: 'Cheaper, slower.',
+        effect: s => 'You paused hiring until the market loosens.' },
+      { label: 'Use contractors instead', sub: 'Partial effectiveness, flexible cost.',
+        effect: s => { s.techDebt = Math.min(100, s.techDebt + 3); return 'Contractors filled the gap, imperfectly.'; } },
+    ],
+  },
+];
+
+/* =========================================================
+   MACRO EVENT POOL
+   ========================================================= */
+const MACRO_EVENTS = [
+  {
+    id: 'rate_hike', title: 'Interest rates rise',
+    desc: 'Capital just got more expensive industry-wide. Investors are pickier and want efficiency, not just growth.',
+    apply: s => { s.investorConfidence -= 8; s.macro.rateHikeQuartersLeft = 2; }
+  },
+  {
+    id: 'rate_cut', title: 'Interest rates fall',
+    desc: 'Capital is loosening up. Investors are more willing to fund growth again.',
+    apply: s => { s.investorConfidence += 8; }
+  },
+  {
+    id: 'tailwind', title: 'Sector tailwind',
+    desc: 'Your category is suddenly hot. Inbound interest is up across the board.',
+    apply: s => { s.macro.growthMult *= 1.3; }
+  },
+  {
+    id: 'headwind', title: 'Sector headwind',
+    desc: 'Budgets are tightening across your customer base. Everyone is re-evaluating spend.',
+    apply: s => { s.macro.churnAdd += 0.03; }
+  },
+];
+
+/* =========================================================
+   HELPERS
+   ========================================================= */
+function log(s, msg, cls) {
+  s.log.unshift({ msg, cls: cls || '' });
+}
+function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+function fmtMoney(v) { return '$' + Math.round(v).toLocaleString(); }
+function fmtMoneyOrDash(v) { return v == null ? '—' : fmtMoney(v); }
+function fmtPct(v) { return (v >= 0 ? '' : '') + v.toFixed(1) + '%'; }
+function signedMoney(v) { return (v >= 0 ? '+' : '−') + fmtMoney(Math.abs(v)); }
+function signedNum(v) { const r = Math.round(v); return (r >= 0 ? '+' : '') + r; }
+
+// Snapshot/diff the stats that firedrills and macro events can touch, so a single log line can show
+// the actual numeric impact of a choice instead of two redundant narrative sentences.
+function snapshotStats(s) {
+  return { cash: s.cash, mrr: s.mrr, techDebt: s.techDebt, nps: s.nps, investorConfidence: s.investorConfidence };
+}
+function diffStats(before, after) {
+  const parts = [];
+  if (Math.abs(after.cash - before.cash) >= 1) parts.push(`Cash ${signedMoney(after.cash - before.cash)}`);
+  if (Math.abs(after.mrr - before.mrr) >= 1) parts.push(`MRR ${signedMoney(after.mrr - before.mrr)}`);
+  if (Math.round(after.techDebt - before.techDebt) !== 0) parts.push(`Tech Debt ${signedNum(after.techDebt - before.techDebt)}`);
+  if (Math.round(after.nps - before.nps) !== 0) parts.push(`NPS ${signedNum(after.nps - before.nps)}`);
+  if (Math.round(after.investorConfidence - before.investorConfidence) !== 0) parts.push(`Confidence ${signedNum(after.investorConfidence - before.investorConfidence)}`);
+  return parts.join(' &middot; ');
+}
+
+// Neglect decay: a track that goes 2 consecutive quarters with zero NEW investment erodes by 1 level
+// (floored at 1 — atrophy, not disappearance). Any investment, even 1 point, resets the streak. Because
+// there are only 3 points to spread across 4 tracks each quarter, some neglect is unavoidable — this only
+// bites tracks that get skipped repeatedly, not tracks that get rotated through every few quarters.
+function applyNeglectDecay(s) {
+  for (const key of ['product', 'sales', 'cs', 'ops']) {
+    if (s.pending[key] > 0) {
+      s.neglectStreak[key] = 0;
+    } else {
+      s.neglectStreak[key] += 1;
+      if (s.neglectStreak[key] >= 2 && s.tracks[key] > 1) {
+        s.tracks[key] -= 1;
+        s.neglectStreak[key] = 0;
+        const names = { product: 'Product', sales: 'Sales & Marketing', cs: 'Customer Success', ops: 'Ops / Efficiency' };
+        log(s, `<b>Neglect:</b> ${names[key]} went two quarters without investment and eroded to level ${s.tracks[key]}.`, 'firedrill');
+      }
+    }
+  }
+}
+
+// Projects what the FULL quarter (P&L + GTM + growth/retention) would look like using the current
+// MRR run-rate and whatever allocation is currently committed + pending (not yet submitted). Mirrors
+// finishQuarterMath()'s formulas exactly, minus RNG/macro/firedrill effects, so it's a clean "if this
+// quarter played out with no surprises" baseline — lets a player see consequences before they commit,
+// including the very first decision of the game, when nothing has resolved yet.
+function computeProjectedQuarter(s) {
+  const t = {
+    product: s.tracks.product + s.pending.product,
+    sales: s.tracks.sales + s.pending.sales,
+    cs: s.tracks.cs + s.pending.cs,
+    ops: s.tracks.ops + s.pending.ops,
+  };
+  const mrrStart = s.mrr;
+  const overExtended = t.sales > (t.product + t.cs + 2);
+
+  let churn = CONFIG.baseChurnQuarterly
+    - t.cs * 0.04
+    - t.product * 0.015
+    + (s.techDebt > 50 ? (s.techDebt - 50) / 100 * 0.5 : 0)
+    + (overExtended ? 0.005 : 0);
+  churn = clamp(churn, 0.01, 0.5);
+
+  const upsell = mrrStart * (t.cs * 0.012);
+  const wordOfMouth = (s.nps - 50) * 40;
+  const referrals = t.cs * 300;
+  let newBookings = (t.sales * 3000 + t.product * 650 + wordOfMouth + referrals);
+  if (overExtended) newBookings *= 0.8;
+  newBookings = Math.max(0, newBookings);
+
+  const mrrEnd = Math.max(0, (mrrStart - mrrStart * churn + upsell) + newBookings);
+  const growthPct = mrrStart > 1 ? ((mrrEnd - mrrStart) / mrrStart) * 100 : 0;
+  const churnedMRR = mrrStart * churn;
+  const grr = mrrStart > 1 ? clamp(((mrrStart - churnedMRR) / mrrStart) * 100, 0, 100) : 100;
+  const nrr = mrrStart > 1 ? ((mrrStart - churnedMRR + upsell) / mrrStart) * 100 : 100;
+
+  const customersStart = s.customers;
+  const arpaStart = customersStart > 0 ? mrrStart / customersStart : CONFIG.startARPA;
+  const newCustomers = arpaStart > 0 ? newBookings / arpaStart : 0;
+  const customersEnd = Math.max(1, customersStart * (1 - churn) + newCustomers);
+
+  const revenue = ((mrrStart + mrrEnd) / 2) * 3;
+  const hostingCost = revenue * CONFIG.hostingCostPct;
+  const csCost = t.cs * CONFIG.trackCostMonthly.cs * 3;
+  const cogs = hostingCost + csCost;
+  const grossProfit = revenue - cogs;
+  const grossMarginPct = revenue > 0 ? (grossProfit / revenue) * 100 : 0;
+
+  const opexDiscount = clamp(t.ops * 0.02, 0, 0.2);
+  const rnd = t.product * CONFIG.trackCostMonthly.product * 3 * (1 - opexDiscount);
+  const sm = t.sales * CONFIG.trackCostMonthly.sales * 3 * (1 - opexDiscount);
+  const ga = (t.ops * CONFIG.trackCostMonthly.ops * 3 + CONFIG.baseOverheadMonthly * 3) * (1 - opexDiscount);
+  const opex = rnd + sm + ga;
+  const operatingIncome = grossProfit - opex;
+
+  const monthlyChurnApprox = churn / 3;
+  const cac = newCustomers > 0.5 ? sm / newCustomers : null;
+  const marginForLtv = Math.max(0, grossMarginPct);
+  const ltv = (arpaStart > 0 && monthlyChurnApprox > 0.001) ? (arpaStart * (marginForLtv / 100)) / monthlyChurnApprox : null;
+  const ltvCac = (ltv != null && cac != null && cac > 0) ? ltv / cac : null;
+  const cacPayback = (cac != null && arpaStart > 0 && grossMarginPct > 0) ? cac / (arpaStart * (grossMarginPct / 100)) : null;
+
+  return {
+    pnl: { revenue, hostingCost, csCost, cogs, grossProfit, grossMarginPct, rnd, sm, ga, opex, operatingIncome },
+    gtm: {
+      growthPct, nrr, grr, churn, cac, ltv, ltvCac, cacPayback,
+      customers: Math.round(customersEnd),
+      arpa: customersEnd > 0 ? mrrEnd / customersEnd : arpaStart,
+    },
+  };
+}
+
+function pnlRow(label, value, cls) {
+  return `<tr class="${cls || ''}"><td>${label}</td><td>${value}</td></tr>`;
+}
+function pnlTableHtml(p, prevP) {
+  // EBITDA: no interest, taxes, depreciation, or amortization are modeled yet (no debt schedule,
+  // no PP&E/depreciation schedule exists in this build), so EBITDA == Operating Income today.
+  // Shown as its own line now so the label is already in place once D&A is modeled (tracked in
+  // Backlog & Future Ideas alongside the balance-sheet idea) — it will diverge from Operating
+  // Income at that point without any changes needed here.
+  const ebitda = p.operatingIncome;
+  // prevP is optional — omitted entirely by the live P&L panel (no "previous" context mid-quarter);
+  // passed by the review slideshow for true quarter-over-quarter deltas (distinct from the
+  // pending-allocation deltas shown elsewhere, which compare against a hypothetical, not history).
+  const d = (key, higherIsBetter, formatFn) => prevP ? deltaSpan(prevP[key], p[key], formatFn || (v => fmtMoney(v)), higherIsBetter) : '';
+  const dEbitda = prevP ? deltaSpan(prevP.operatingIncome, ebitda, v => fmtMoney(v), true) : '';
+  return `
+    ${pnlRow('Revenue', fmtMoney(p.revenue) + d('revenue', true))}
+    ${pnlRow('Hosting / Infra', '(' + fmtMoney(p.hostingCost) + ')' + d('hostingCost', false), 'indent')}
+    ${pnlRow('Customer Success', '(' + fmtMoney(p.csCost) + ')' + d('csCost', false), 'indent')}
+    ${pnlRow('COGS', '(' + fmtMoney(p.cogs) + ')' + d('cogs', false), 'subtotal')}
+    ${pnlRow('Gross Profit', fmtMoney(p.grossProfit) + d('grossProfit', true), 'subtotal')}
+    ${pnlRow('Gross Margin', p.grossMarginPct.toFixed(0) + '%' + d('grossMarginPct', true, v => v.toFixed(0) + '%'), 'indent')}
+    ${pnlRow('R&D (Product)', '(' + fmtMoney(p.rnd) + ')' + d('rnd', false), 'indent')}
+    ${pnlRow('S&M (Sales)', '(' + fmtMoney(p.sm) + ')' + d('sm', false), 'indent')}
+    ${pnlRow('G&A (Ops + Overhead)', '(' + fmtMoney(p.ga) + ')' + d('ga', false), 'indent')}
+    ${pnlRow('Operating Income (EBIT)', fmtMoney(p.operatingIncome) + d('operatingIncome', true), 'subtotal ' + (p.operatingIncome >= 0 ? 'good' : 'bad'))}
+    ${pnlRow('EBITDA', fmtMoney(ebitda) + dEbitda, 'subtotal ' + (ebitda >= 0 ? 'good' : 'bad'))}
+  `;
+}
+function renderPnL(proj) {
+  const s = state;
+  const p = proj ? proj.pnl : s.lastPnL;
+  const caption = proj
+    ? `Projected &middot; Quarter ${s.quarter + 1} at current run-rate and allocation`
+    : `Actual &middot; Quarter ${s.quarter} results`;
+  const el = document.getElementById('pnlTable');
+  el.innerHTML = `<div class="pnl-caption">${caption}</div><table class="pnl-table">${pnlTableHtml(p)}</table>
+    <div class="pnl-footnote">EBITDA = Operating Income today — no interest, taxes, or depreciation/amortization modeled yet.</div>`;
+}
+
+// ---------------------------------------------------------------------------
+// BALANCE SHEET — lightweight summary view (feedback: totals only, no
+// AR/AP/deferred-revenue granularity — that would need new state this build
+// doesn't track). Cash is the only modeled asset, so Total Assets = Cash and
+// there are no modeled liabilities. Common Equity & APIC is fixed at the
+// amount raised (starting cash); Retained Earnings is defined as the
+// remainder (Cash − Common Equity), which folds in both the quarterly P&L
+// result AND one-off cash effects from firedrills (e.g. a founder concession,
+// a dilutive bridge) — the same way real retained earnings absorbs anything
+// that isn't a financing transaction. This guarantees Assets always equal
+// Liabilities + Equity by construction; nothing here is a separate ledger
+// that could drift out of sync with Cash.
+function renderBalanceSheet(s) {
+  const commonEquity = CONFIG.startCash;
+  const retainedEarnings = s.cash - commonEquity;
+  const el = document.getElementById('balanceSheetTable');
+  el.innerHTML = `<div class="pnl-caption">As of Quarter ${s.quarter}</div><table class="pnl-table">
+    ${pnlRow('Cash', fmtMoney(s.cash))}
+    ${pnlRow('Total Assets', fmtMoney(s.cash), 'subtotal')}
+    ${pnlRow('Total Liabilities', fmtMoney(0), 'subtotal')}
+    ${pnlRow('Common Equity & APIC', fmtMoney(commonEquity))}
+    ${pnlRow('Retained Earnings', signedMoney(retainedEarnings), retainedEarnings >= 0 ? 'good' : 'bad')}
+    ${pnlRow('Total Equity', fmtMoney(s.cash), 'subtotal')}
+    ${pnlRow('Total Liabilities & Equity', fmtMoney(s.cash), 'subtotal')}
+  </table>
+  <div class="pnl-footnote">Simplified: Cash is the only modeled asset and no debt is modeled, so Total Assets = Total Equity today. Retained Earnings = Cash − Common Equity raised.</div>`;
+}
+
+// Renders a small colored "(+X)" / "(-X)" annotation showing what the CURRENTLY PENDING
+// (not yet committed) allocation change would do to a metric, relative to its last-actual
+// value. Pure display helper — reads already-computed projected/actual values, changes nothing.
+function deltaSpan(base, projValue, formatFn, higherIsBetter) {
+  if (base == null || projValue == null) return '';
+  const diff = projValue - base;
+  if (Math.abs(diff) < 0.05) return '';
+  const good = higherIsBetter ? diff > 0 : diff < 0;
+  const sign = diff > 0 ? '+' : '\u2212';
+  return ` <span class="metric-delta ${good ? 'good' : 'bad'}">(${sign}${formatFn(Math.abs(diff))})</span>`;
+}
+
+/* =========================================================
+   RENDER
+   ========================================================= */
+function computeMonthlyBurnForTracks(t) {
+  let burn = CONFIG.baseOverheadMonthly
+    + t.product * CONFIG.trackCostMonthly.product
+    + t.sales * CONFIG.trackCostMonthly.sales
+    + t.cs * CONFIG.trackCostMonthly.cs
+    + t.ops * CONFIG.trackCostMonthly.ops;
+  const opsDiscount = clamp(t.ops * 0.02, 0, 0.2);
+  return burn * (1 - opsDiscount);
+}
+function computeMonthlyBurn(s) {
+  return computeMonthlyBurnForTracks(s.tracks);
+}
+
+/* ===========================================================================
+   COMPANY VITALS — Milestone 1 (Vertical Slice Plan): pure rendering layer
+   over state that already exists (cash, monthlyBurn/runway, projected or
+   actual operating income, ARR). No balance impact — verify with harness
+   after this milestone anyway, per the plan.
+   =========================================================================== */
+function renderVitals(s, monthlyBurn, runway, proj, arr, idSuffix) {
+  idSuffix = idSuffix || '';
+  // ---- Cash tank ----
+  s.maxCashSeen = Math.max(s.maxCashSeen || CONFIG.startCash, s.cash);
+  const tankMax = s.maxCashSeen * 1.05; // small headroom so a full tank isn't glued to the rim
+  const cashPct = clamp(s.cash / tankMax, 0, 1);
+  const dangerPct = clamp((monthlyBurn * 3) / tankMax, 0, 1); // matches the existing "bad" runway threshold
+  const safePct = clamp((monthlyBurn * 6) / tankMax, 0, 1);   // matches the existing "good" runway threshold
+  const tankColor = runway < 6 ? 'var(--red)' : runway < 12 ? 'var(--yellow)' : 'var(--green)';
+
+  const tX = 12, tY = 8, tW = 56, tH = 128;
+  const innerH = tH - 6;
+  const fillH = cashPct * innerH;
+  const fillY = tY + 3 + (innerH - fillH);
+  const dangerY = (tY + 3 + innerH * (1 - dangerPct)).toFixed(1);
+  const safeY = (tY + 3 + innerH * (1 - safePct)).toFixed(1);
+
+  document.getElementById('cashTankSvg' + idSuffix).innerHTML = `
+    <rect x="${tX}" y="${tY}" width="${tW}" height="${tH}" rx="8" fill="var(--panel2)" stroke="var(--border)" stroke-width="1.5"/>
+    ${fillH > 0.5 ? `<rect x="${tX + 3}" y="${fillY.toFixed(1)}" width="${tW - 6}" height="${fillH.toFixed(1)}" rx="4" fill="${tankColor}" opacity="0.85"/>` : ''}
+    <line x1="${tX}" y1="${dangerY}" x2="${tX + tW}" y2="${dangerY}" stroke="var(--red)" stroke-width="1" stroke-dasharray="3,2" opacity="0.55"/>
+    <line x1="${tX}" y1="${safeY}" x2="${tX + tW}" y2="${safeY}" stroke="var(--green)" stroke-width="1" stroke-dasharray="3,2" opacity="0.45"/>
+    <rect x="${tX}" y="${tY}" width="${tW}" height="${tH}" rx="8" fill="none" stroke="var(--border)" stroke-width="1.5"/>
+  `;
+  document.getElementById('cashTankCaption' + idSuffix).innerHTML =
+    `<b>${fmtMoney(s.cash)}</b> on hand<br>dashed lines mark 3mo / 6mo burn`;
+
+  // ---- Runway forecast ----
+  // Projects cash forward by repeating the current quarter's operating income flat —
+  // the same "no surprises" baseline computeProjectedQuarter() already uses elsewhere,
+  // just carried across multiple quarters instead of one.
+  const pnl = proj ? proj.pnl : s.lastPnL;
+  const opInc = pnl ? pnl.operatingIncome : -monthlyBurn * 3;
+  const horizon = 6;
+  const points = [{ q: 0, cash: s.cash }];
+  let running = s.cash;
+  let zeroCrossQ = null;
+  for (let i = 1; i <= horizon; i++) {
+    const next = running + opInc;
+    if (next <= 0 && zeroCrossQ === null) {
+      const frac = running / (running - next || 1);
+      zeroCrossQ = (i - 1) + frac;
+      points.push({ q: zeroCrossQ, cash: 0 });
+      running = 0;
+    } else {
+      running = Math.max(0, next);
+    }
+    points.push({ q: i, cash: running });
+  }
+  const maxY = Math.max(s.cash, ...points.map(p => p.cash), 1) * 1.1;
+  const chartW = 200, chartH = 96, padL = 12, padT = 6;
+  const xScale = q => padL + (q / horizon) * chartW;
+  const yScale = c => padT + chartH - (c / maxY) * chartH;
+  const pathD = points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${xScale(p.q).toFixed(1)} ${yScale(p.cash).toFixed(1)}`).join(' ');
+  const lastPt = points[points.length - 1];
+  const areaD = `${pathD} L ${xScale(lastPt.q).toFixed(1)} ${(padT + chartH).toFixed(1)} L ${xScale(0).toFixed(1)} ${(padT + chartH).toFixed(1)} Z`;
+  const lineColor = zeroCrossQ !== null ? 'var(--red)' : 'var(--green)';
+
+  document.getElementById('runwaySvg' + idSuffix).innerHTML = `
+    <line x1="${padL}" y1="${(padT + chartH).toFixed(1)}" x2="${padL + chartW}" y2="${(padT + chartH).toFixed(1)}" stroke="var(--border)" stroke-width="1"/>
+    <path d="${areaD}" fill="${lineColor}" opacity="0.12"/>
+    <path d="${pathD}" fill="none" stroke="${lineColor}" stroke-width="2"/>
+    ${zeroCrossQ !== null ? `<circle cx="${xScale(zeroCrossQ).toFixed(1)}" cy="${yScale(0).toFixed(1)}" r="3.5" fill="var(--red)"/>` : `<circle cx="${xScale(horizon).toFixed(1)}" cy="${yScale(lastPt.cash).toFixed(1)}" r="3" fill="var(--green)"/>`}
+    <text x="${padL}" y="${(padT + chartH + 13).toFixed(1)}" font-size="9" fill="var(--dim)">Now</text>
+    <text x="${padL + chartW}" y="${(padT + chartH + 13).toFixed(1)}" font-size="9" fill="var(--dim)" text-anchor="end">+${horizon}Q</text>
+  `;
+  document.getElementById('runwayCaption' + idSuffix).innerHTML = zeroCrossQ !== null
+    ? `Cash out in <b>~${zeroCrossQ.toFixed(1)} quarters</b> at current pace`
+    : `<b class="good">Still funded</b> ${horizon} quarters out at current pace`;
+
+  // ---- ARR vs Series A gate ----
+  const gate = CONFIG.seriesAGate.arr;
+  const scaleMax = Math.max(gate * 1.3, arr * 1.05);
+  const fillPct = clamp((arr / scaleMax) * 100, 0, 100);
+  const markerPct = clamp((gate / scaleMax) * 100, 0, 100);
+  const cleared = arr >= gate;
+  const fillEl = document.getElementById('arrProgressFill' + idSuffix);
+  fillEl.style.width = fillPct.toFixed(1) + '%';
+  fillEl.style.background = cleared ? 'var(--green)' : 'var(--accent)';
+  document.getElementById('arrGateMarker' + idSuffix).style.left = markerPct.toFixed(1) + '%';
+  document.getElementById('arrCaption' + idSuffix).innerHTML = cleared
+    ? `<b>${fmtMoney(arr)}</b> ARR &middot; <span class="good">gate cleared</span> (${fmtMoney(gate)})`
+    : `<b>${fmtMoney(arr)}</b> of ${fmtMoney(gate)} gate &middot; ${((arr / gate) * 100).toFixed(0)}%`;
+
+  // All four gate criteria, not just ARR — the progress bar above only ever showed ARR, which
+  // made it easy to feel "on track" while growth/NRR/confidence quietly failed underneath.
+  document.getElementById('gateStatusChips' + idSuffix).innerHTML = gateStatusCompactHtml(s);
+}
+
+function render() {
+  const s = state;
+  const monthlyBurn = computeMonthlyBurn(s);
+  const runway = monthlyBurn > 0 ? s.cash / monthlyBurn : 999;
+  const arr = s.mrr * 12;
+
+  document.getElementById('topBar').innerHTML = `
+    <div class="stat"><div class="label">Quarter</div><div class="value">${s.quarter} / ${CONFIG.maxQuarters}</div></div>
+    <div class="stat"><div class="label">Cash</div><div class="value ${s.cash < monthlyBurn * 3 ? 'bad' : ''}">${fmtMoney(s.cash)}</div></div>
+    <div class="stat"><div class="label">Runway</div><div class="value ${runway < 6 ? 'bad' : runway < 12 ? 'warn' : 'good'}">${runway.toFixed(1)} mo</div></div>
+    <div class="stat"><div class="label">MRR</div><div class="value">${fmtMoney(s.mrr)}</div></div>
+    <div class="stat"><div class="label">ARR</div><div class="value">${fmtMoney(arr)}</div></div>
+    <div class="stat"><div class="label">Series A Gate</div><div class="value">${fmtMoney(CONFIG.seriesAGate.arr)} ARR</div></div>
+  `;
+
+  const anyPending = Object.values(s.pending).some(v => v > 0);
+  const showProjected = !s.lastPnL || anyPending;
+  const proj = showProjected ? computeProjectedQuarter(s) : null;
+
+  renderVitals(s, monthlyBurn, runway, proj, arr);
+
+  // Baselines are always the ACTUAL last-committed-quarter values (what the player started
+  // this quarter with). If pending allocation changes exist, proj.gtm gives the "if I commit
+  // right now" projection, and deltaSpan() shows just the marginal effect of those pending
+  // points next to the starting value — rather than replacing the number outright.
+  const baseGrowth = s.lastGrowthPct;
+  const baseNRR = s._lastNRR != null ? s._lastNRR : 100;
+  const baseGRR = s.lastGRR;
+  const projGrowth = proj ? proj.gtm.growthPct : null;
+  const projNRR = proj ? proj.gtm.nrr : null;
+  const projGRR = proj ? proj.gtm.grr : null;
+  const baseChurn = s.lastChurn;
+  const projChurn = proj ? proj.gtm.churn : null;
+
+  const pendingTracks = {
+    product: s.tracks.product + s.pending.product,
+    sales: s.tracks.sales + s.pending.sales,
+    cs: s.tracks.cs + s.pending.cs,
+    ops: s.tracks.ops + s.pending.ops,
+  };
+  const monthlyBurnPending = anyPending ? computeMonthlyBurnForTracks(pendingTracks) : null;
+
+  // Tech Debt and NPS drift aren't part of computeProjectedQuarter() (they're not GTM/P&L
+  // figures), but their drift formulas are simple and deterministic — mirror finishQuarterMath()
+  // exactly here so Product/CS allocation shows its most direct, named effect ("cuts tech debt")
+  // instead of that impact being invisible until the quarter actually closes.
+  const projTechDebt = anyPending ? clamp(s.techDebt + (pendingTracks.sales * 1.5 - pendingTracks.product * 3), 0, 100) : null;
+  const projNPS = anyPending ? clamp(s.nps + (pendingTracks.cs * 1.5 + pendingTracks.product * 1.0 - pendingTracks.sales * 0.5), 0, 100) : null;
+  // Investor Confidence's real formula depends on this quarter's REALIZED growth outcome, which
+  // is exactly what projGrowth already gives us whenever pending points exist — so unlike a
+  // stray "not projectable" stat, this one just needed the other projections wired together.
+  // Mirrors finishQuarterMath()'s confidence formula exactly, using projected growth/tech debt/NPS.
+  const projConfidence = anyPending ? clamp(
+    s.investorConfidence
+      + (projGrowth >= 15 ? 5 : -5)
+      + (pendingTracks.ops * 0.5)
+      + (projNPS < 30 ? -3 : 0)
+      + (projTechDebt > 70 ? -3 : 0)
+      + s.macro.confidenceDrift,
+    0, 100
+  ) : null;
+
+  document.getElementById('dashGrid').innerHTML = `
+    ${metric('QoQ Growth', fmtPct(baseGrowth) + deltaSpan(baseGrowth, projGrowth, v => v.toFixed(1) + '%', true), baseGrowth >= 15 ? 'good' : baseGrowth >= 5 ? 'warn' : 'bad')}
+    ${metric('NRR', baseNRR.toFixed(0) + '%' + deltaSpan(baseNRR, projNRR, v => v.toFixed(0) + '%', true), baseNRR >= 100 ? 'good' : baseNRR >= 90 ? 'warn' : 'bad')}
+    ${metric('GRR', baseGRR.toFixed(0) + '%' + deltaSpan(baseGRR, projGRR, v => v.toFixed(0) + '%', true), baseGRR >= 90 ? 'good' : baseGRR >= 80 ? 'warn' : 'bad')}
+    ${metric('Churn Rate', (baseChurn * 100).toFixed(1) + '%' + deltaSpan(baseChurn * 100, projChurn != null ? projChurn * 100 : null, v => v.toFixed(1) + '%', false), baseChurn <= 0.07 ? 'good' : baseChurn <= 0.15 ? 'warn' : 'bad')}
+    ${metric('Tech Debt', s.techDebt.toFixed(0) + ' / 100' + deltaSpan(s.techDebt, projTechDebt, v => v.toFixed(0), false), s.techDebt < 40 ? 'good' : s.techDebt < 70 ? 'warn' : 'bad')}
+    ${metric('NPS', s.nps.toFixed(0) + ' / 100' + deltaSpan(s.nps, projNPS, v => v.toFixed(0), true), s.nps >= 50 ? 'good' : s.nps >= 30 ? 'warn' : 'bad')}
+    ${metric('Investor Confidence', s.investorConfidence.toFixed(0) + ' / 100' + deltaSpan(s.investorConfidence, projConfidence, v => v.toFixed(0), true), s.investorConfidence >= 50 ? 'good' : s.investorConfidence >= 30 ? 'warn' : 'bad')}
+    ${metric('Monthly Burn', fmtMoney(monthlyBurn) + deltaSpan(monthlyBurn, monthlyBurnPending, v => fmtMoney(v), false), '')}
+  `;
+
+  const baseGtm = {
+    cac: s.lastCAC, ltv: s.lastLTV, ltvCac: s.lastLTVCAC, cacPayback: s.lastCACPayback,
+    customers: s.customers, arpa: s.lastARPA,
+  };
+  const projGtm = proj ? proj.gtm : null;
+
+  document.getElementById('gtmGrid').innerHTML = `
+    ${metric('CAC', fmtMoneyOrDash(baseGtm.cac) + deltaSpan(baseGtm.cac, projGtm ? projGtm.cac : null, fmtMoney, false), '')}
+    ${metric('LTV', fmtMoneyOrDash(baseGtm.ltv) + deltaSpan(baseGtm.ltv, projGtm ? projGtm.ltv : null, fmtMoney, true), '')}
+    ${metric('LTV : CAC', (baseGtm.ltvCac == null ? '—' : baseGtm.ltvCac.toFixed(1) + 'x') + deltaSpan(baseGtm.ltvCac, projGtm ? projGtm.ltvCac : null, v => v.toFixed(1) + 'x', true), baseGtm.ltvCac == null ? '' : (baseGtm.ltvCac >= 3 ? 'good' : baseGtm.ltvCac >= 1 ? 'warn' : 'bad'))}
+    ${metric('CAC Payback', (baseGtm.cacPayback == null ? '—' : baseGtm.cacPayback.toFixed(0) + ' mo') + deltaSpan(baseGtm.cacPayback, projGtm ? projGtm.cacPayback : null, v => v.toFixed(0) + ' mo', false), baseGtm.cacPayback == null ? '' : (baseGtm.cacPayback <= 18 ? 'good' : baseGtm.cacPayback <= 30 ? 'warn' : 'bad'))}
+    ${metric('Customers', baseGtm.customers + deltaSpan(baseGtm.customers, projGtm ? projGtm.customers : null, v => Math.round(v).toString(), true), '')}
+    ${metric('ARPA / mo', fmtMoney(baseGtm.arpa) + deltaSpan(baseGtm.arpa, projGtm ? projGtm.arpa : null, fmtMoney, true), '')}
+  `;
+
+  renderPnL(proj);
+  renderBalanceSheet(s);
+
+  document.getElementById('qNum').textContent = s.quarter + 1;
+
+  const trackMeta = {
+    product: ['Product', 'Cuts tech debt, lifts organic growth, powers viral capture'],
+    sales: ['Sales & Marketing', 'Drives new bookings — overextends without Product/CS support'],
+    cs: ['Customer Success', 'Cuts churn, lifts NPS/word-of-mouth and expansion (NRR)'],
+    ops: ['Ops / Efficiency', 'Cuts burn across R&D/S&M/G&A, steadily lifts investor confidence'],
+  };
+  let tracksHtml = '';
+  for (const key of ['product', 'sales', 'cs', 'ops']) {
+    const level = s.tracks[key] + s.pending[key];
+    const streak = s.neglectStreak[key];
+    const pendingThis = s.pending[key] > 0;
+    let warning = '';
+    if (!pendingThis && streak >= 1) {
+      warning = `<span class="neglect-warn">${streak >= 2 ? '⚠ decaying from neglect' : '⚠ neglected last quarter — one more skip decays it'}</span>`;
+    }
+    tracksHtml += `
+      <div class="track">
+        <div class="name"><b>${trackMeta[key][0]}</b><span>${trackMeta[key][1]}</span>${warning}</div>
+        <button ${s.pending[key] <= 0 ? 'disabled' : ''} onclick="adjustTrack('${key}', -1)">&minus;</button>
+        <div class="level">${level}</div>
+        <button ${s.pointsRemaining <= 0 ? 'disabled' : ''} onclick="adjustTrack('${key}', 1)">+</button>
+      </div>`;
+  }
+  document.getElementById('tracks').innerHTML = tracksHtml;
+  document.getElementById('pointsLeft').innerHTML = (confirmSkipPoints && s.pointsRemaining > 0)
+    ? `<span class="points-warning">&#9888; ${s.pointsRemaining} point${s.pointsRemaining > 1 ? 's' : ''} unspent — click Commit again to advance anyway</span>`
+    : `Points remaining this quarter: ${s.pointsRemaining} / ${CONFIG.pointsPerQuarter}`;
+  document.getElementById('resetPointsBtn').disabled = s.pointsRemaining === CONFIG.pointsPerQuarter;
+
+  document.getElementById('log').innerHTML = s.log.slice(0, 30).map(e =>
+    `<div class="entry ${e.cls}">${e.msg}</div>`
+  ).join('') || '<div class="entry">No events yet.</div>';
+}
+
+function metric(label, value, cls) {
+  return `<div class="metric"><div class="label">${label}</div><div class="value ${cls}">${value}</div></div>`;
+}
+
+window.adjustTrack = function(key, dir) {
+  const s = state;
+  confirmSkipPoints = false; // any allocation change cancels a pending "commit anyway" warning
+  if (dir > 0 && s.pointsRemaining > 0) {
+    s.pending[key] += 1; s.pointsRemaining -= 1;
+    sfxAdd();
+  } else if (dir < 0 && s.pending[key] > 0) {
+    s.pending[key] -= 1; s.pointsRemaining += 1;
+    sfxRemove();
+  }
+  render();
+};
+
+window.resetPendingPoints = function() {
+  const s = state;
+  for (const k of ['product', 'sales', 'cs', 'ops']) s.pending[k] = 0;
+  s.pointsRemaining = CONFIG.pointsPerQuarter;
+  confirmSkipPoints = false;
+  render();
+};
+
+/* =========================================================
+   QUARTER RESOLUTION
+   ========================================================= */
+function pickWeighted(items, s) {
+  const weighted = items.map(i => ({ item: i, w: i.weight(s) }));
+  const total = weighted.reduce((a, b) => a + b.w, 0);
+  let r = Math.random() * total;
+  for (const w of weighted) { r -= w.w; if (r <= 0) return w.item; }
+  return weighted[weighted.length - 1].item;
+}
+
+/* =========================================================
+   TIME-PASSING SEQUENCE — animates each quarter instead of resolving instantly.
+   Numbers are committed up front; only the *reveal* is staged, so nothing here
+   changes what finishQuarterMath() computes, just when the player sees it.
+   ========================================================= */
+function showTimeOverlay() {
+  document.getElementById('macroFlash').classList.remove('show');
+  document.getElementById('progressFill').style.width = '0%';
+  document.getElementById('timeOverlay').classList.add('show');
+}
+function hideTimeOverlay() {
+  document.getElementById('timeOverlay').classList.remove('show');
+}
+function setTimePhase(label, pct) {
+  document.getElementById('timeLabel').textContent = label;
+  document.getElementById('progressFill').style.width = pct + '%';
+}
+function flashMacroEvent(macroFired) {
+  const el = document.getElementById('macroFlash');
+  el.innerHTML = `<b>Macro event — ${macroFired.title}</b><br>${macroFired.desc}`;
+  el.classList.add('show');
+}
+
+/* =========================================================
+   QUARTER-CLOSE REVIEW — a deliberate beat at the end of every quarter,
+   paginated slideshow-style through the same four areas the live
+   dashboard is organized into (feedback: page-by-page review; a fuller
+   true slideshow presentation — auto-advance, transitions — is a
+   vertical-slice-level polish item, tracked in the backlog). Pure
+   display over values finishQuarterMath() already computed and stored
+   on state — no new math, no balance impact.
+   ========================================================= */
+let qrPageIndex = 0;
+let qrPages = [];
+
+function buildQrPages(s) {
+  const p = s.lastPnL;
+  const prev = s.prevQuarterSnapshot; // null only if this is somehow shown with no prior quarter — guarded below
+  const nrrVal = s._lastNRR != null ? s._lastNRR : 100;
+  const prevNrrVal = prev && prev._lastNRR != null ? prev._lastNRR : null;
+  const churnPct = s.lastChurn * 100;
+  const prevChurnPct = prev ? prev.lastChurn * 100 : null;
+  const monthlyBurn = computeMonthlyBurn(s);
+  const runway = monthlyBurn > 0 ? s.cash / monthlyBurn : 999;
+  const arr = s.mrr * 12;
+  const prevArr = prev ? prev.mrr * 12 : null;
+  const flavor = p.operatingIncome >= 0
+    ? 'Profitable quarter — cash grew.'
+    : 'Cash burned this quarter — keep an eye on runway.';
+  const eventsHtml = s.pendingEventLogs.length ? `
+    <div class="qr-events">
+      <div class="qr-events-label">This Quarter's Events</div>
+      ${s.pendingEventLogs.map(e => `<div class="qr-event-line ${e.cls}">${e.msg}</div>`).join('')}
+    </div>` : `<div class="qr-no-events">No firedrills or macro events this quarter — a quiet one.</div>`;
+
+  // d() = quarter-over-quarter delta vs. LAST quarter's actual value — distinct from the
+  // pending-allocation deltas shown on the live dashboards, which compare against a hypothetical
+  // "if I commit now," not history. Returns '' with no prev snapshot (first-ever review).
+  const d = (base, cur, higherIsBetter, formatFn) => prev ? deltaSpan(base, cur, formatFn, higherIsBetter) : '';
+
+  return [
+    {
+      label: 'Overview',
+      html: () => `
+        <h3>Quarter ${s.quarter} Overview</h3>
+        <p class="qr-flavor">${flavor}</p>
+        ${eventsHtml}
+        <div class="dash-grid">
+          ${metric('MRR Growth', fmtPct(s.lastGrowthPct) + d(prev ? prev.lastGrowthPct : null, s.lastGrowthPct, true, v => v.toFixed(1) + '%'), s.lastGrowthPct >= 15 ? 'good' : s.lastGrowthPct >= 5 ? 'warn' : 'bad')}
+          ${metric('Operating Income', fmtMoney(p.operatingIncome) + d(prev && prev.lastPnL ? prev.lastPnL.operatingIncome : null, p.operatingIncome, true, fmtMoney), p.operatingIncome >= 0 ? 'good' : 'bad')}
+          ${metric('Cash Change', signedMoney(p.operatingIncome), p.operatingIncome >= 0 ? 'good' : 'bad')}
+          ${metric('Cash on Hand', fmtMoney(s.cash) + d(prev ? prev.cash : null, s.cash, true, fmtMoney), s.cash < monthlyBurn * 3 ? 'bad' : 'good')}
+        </div>`,
+    },
+    {
+      label: 'Growth & Retention',
+      html: () => `
+        <h3>Growth &amp; Retention</h3>
+        <div class="dash-grid">
+          ${metric('QoQ Growth', fmtPct(s.lastGrowthPct) + d(prev ? prev.lastGrowthPct : null, s.lastGrowthPct, true, v => v.toFixed(1) + '%'), s.lastGrowthPct >= 15 ? 'good' : s.lastGrowthPct >= 5 ? 'warn' : 'bad')}
+          ${metric('NRR', nrrVal.toFixed(0) + '%' + d(prevNrrVal, nrrVal, true, v => v.toFixed(0) + '%'), nrrVal >= 100 ? 'good' : nrrVal >= 90 ? 'warn' : 'bad')}
+          ${metric('GRR', s.lastGRR.toFixed(0) + '%' + d(prev ? prev.lastGRR : null, s.lastGRR, true, v => v.toFixed(0) + '%'), s.lastGRR >= 90 ? 'good' : s.lastGRR >= 80 ? 'warn' : 'bad')}
+          ${metric('Churn Rate', churnPct.toFixed(1) + '%' + d(prevChurnPct, churnPct, false, v => v.toFixed(1) + '%'), churnPct <= 7 ? 'good' : churnPct <= 15 ? 'warn' : 'bad')}
+          ${metric('Tech Debt', s.techDebt.toFixed(0) + ' / 100' + d(prev ? prev.techDebt : null, s.techDebt, false, v => v.toFixed(0)), s.techDebt < 40 ? 'good' : s.techDebt < 70 ? 'warn' : 'bad')}
+          ${metric('NPS', s.nps.toFixed(0) + ' / 100' + d(prev ? prev.nps : null, s.nps, true, v => v.toFixed(0)), s.nps >= 50 ? 'good' : s.nps >= 30 ? 'warn' : 'bad')}
+          ${metric('Investor Confidence', s.investorConfidence.toFixed(0) + ' / 100' + d(prev ? prev.investorConfidence : null, s.investorConfidence, true, v => v.toFixed(0)), s.investorConfidence >= 50 ? 'good' : s.investorConfidence >= 30 ? 'warn' : 'bad')}
+        </div>`,
+    },
+    {
+      label: 'GTM & Unit Economics',
+      html: () => `
+        <h3>GTM &amp; Unit Economics</h3>
+        <div class="dash-grid">
+          ${metric('CAC', fmtMoneyOrDash(s.lastCAC) + d(prev ? prev.lastCAC : null, s.lastCAC, false, fmtMoney), '')}
+          ${metric('LTV', fmtMoneyOrDash(s.lastLTV) + d(prev ? prev.lastLTV : null, s.lastLTV, true, fmtMoney), '')}
+          ${metric('LTV : CAC', (s.lastLTVCAC == null ? '—' : s.lastLTVCAC.toFixed(1) + 'x') + d(prev ? prev.lastLTVCAC : null, s.lastLTVCAC, true, v => v.toFixed(1) + 'x'), s.lastLTVCAC == null ? '' : (s.lastLTVCAC >= 3 ? 'good' : s.lastLTVCAC >= 1 ? 'warn' : 'bad'))}
+          ${metric('CAC Payback', (s.lastCACPayback == null ? '—' : s.lastCACPayback.toFixed(0) + ' mo') + d(prev ? prev.lastCACPayback : null, s.lastCACPayback, false, v => v.toFixed(0) + ' mo'), s.lastCACPayback == null ? '' : (s.lastCACPayback <= 18 ? 'good' : s.lastCACPayback <= 30 ? 'warn' : 'bad'))}
+          ${metric('Customers', s.customers + d(prev ? prev.customers : null, s.customers, true, v => Math.round(v).toString()), '')}
+          ${metric('ARPA / mo', fmtMoney(s.lastARPA) + d(prev ? prev.lastARPA : null, s.lastARPA, true, fmtMoney), '')}
+        </div>`,
+    },
+    {
+      label: 'Quarterly P&L',
+      html: () => `
+        <h3>Quarterly P&amp;L</h3>
+        <table class="pnl-table">${pnlTableHtml(p, prev ? prev.lastPnL : null)}</table>`,
+    },
+    {
+      label: 'Company Vitals',
+      html: () => `
+        <h3>Company Vitals</h3>
+        <div class="vitals-grid">
+          <div class="vital-block">
+            <div class="vital-label">Cash Reserves</div>
+            <svg id="cashTankSvg-qr" viewBox="0 0 80 150" width="80" height="150"></svg>
+            <div class="vital-caption" id="cashTankCaption-qr"></div>
+            ${prev ? `<div class="vital-caption">${deltaSpan(prev.cash, s.cash, fmtMoney, true) || '<span class="metric-delta good">(no change)</span>'}</div>` : ''}
+          </div>
+          <div class="vital-block">
+            <div class="vital-label">Runway Forecast</div>
+            <svg id="runwaySvg-qr" viewBox="0 0 220 130" width="220" height="130"></svg>
+            <div class="vital-caption" id="runwayCaption-qr"></div>
+          </div>
+          <div class="vital-block">
+            <div class="vital-label">Series A Gate</div>
+            <div class="arr-bar-wrap">
+              <div class="arr-progress-track">
+                <div class="arr-progress-fill" id="arrProgressFill-qr"></div>
+                <div class="arr-gate-marker" id="arrGateMarker-qr"></div>
+              </div>
+            </div>
+            <div class="vital-caption" id="arrCaption-qr"></div>
+            ${prev ? `<div class="vital-caption">ARR ${deltaSpan(prevArr, arr, fmtMoney, true) || '<span class="metric-delta good">(no change)</span>'}</div>` : ''}
+            <div id="gateStatusChips-qr"></div>
+          </div>
+        </div>`,
+      afterRender: () => renderVitals(s, monthlyBurn, runway, null, arr, '-qr'),
+    },
+  ];
+}
+
+function renderQrPage() {
+  const page = qrPages[qrPageIndex];
+  document.getElementById('qrPageContent').innerHTML = page.html();
+  if (page.afterRender) page.afterRender();
+  document.getElementById('qrPageIndicator').textContent = `${page.label} — ${qrPageIndex + 1} / ${qrPages.length}`;
+  document.getElementById('qrPrevBtn').disabled = qrPageIndex === 0;
+  const isLast = qrPageIndex === qrPages.length - 1;
+  document.getElementById('qrNextBtn').style.display = isLast ? 'none' : '';
+  document.getElementById('qrContinueBtn').style.display = isLast ? '' : 'none';
+}
+window.qrGoNext = function() { if (qrPageIndex < qrPages.length - 1) { qrPageIndex++; renderQrPage(); } };
+window.qrGoPrev = function() { if (qrPageIndex > 0) { qrPageIndex--; renderQrPage(); } };
+
+function showQuarterReview(s) {
+  qrPageIndex = 0;
+  qrPages = buildQrPages(s);
+  const modal = document.getElementById('quarterReviewModal');
+  modal.innerHTML = `
+    <div class="tag">Quarter ${s.quarter} Results</div>
+    <div id="qrPageContent"></div>
+    <div class="qr-nav-row">
+      <button class="qr-nav-btn" id="qrPrevBtn" onclick="qrGoPrev()">&larr; Back</button>
+      <div class="qr-page-indicator" id="qrPageIndicator"></div>
+      <button class="qr-nav-btn" id="qrNextBtn" onclick="qrGoNext()">Next &rarr;</button>
+      <button class="qr-continue-btn" id="qrContinueBtn" style="display:none;">${s.over ? 'See Results' : 'Continue to Next Quarter'}</button>
+    </div>
+  `;
+  document.getElementById('qrContinueBtn').onclick = () => {
+    document.getElementById('quarterReviewOverlay').classList.remove('show');
+    if (state.over) {
+      document.getElementById('endOverlay').classList.add('show');
+      const won = /Series A Raised/.test(document.getElementById('endModal').innerHTML);
+      won ? sfxWin() : sfxLose();
+    }
+  };
+  renderQrPage();
+  document.getElementById('quarterReviewOverlay').classList.add('show');
+}
+
+function beginQuarterSequence() {
+  const s = state;
+  if (s.over) return;
+  document.getElementById('advanceBtn').disabled = true;
+
+  // commit pending allocation and reset per-quarter modifiers now — the animation only delays the reveal
+  applyNeglectDecay(s); // check BEFORE committing zeroes the "pending" signal — must read pending first
+  for (const k of ['product', 'sales', 'cs', 'ops']) { s.tracks[k] += s.pending[k]; s.pending[k] = 0; }
+  s.pointsRemaining = CONFIG.pointsPerQuarter;
+  s.macro.growthMult = 1;
+  s.macro.churnAdd = 0;
+  if (s.macro.rateHikeQuartersLeft > 0) s.macro.rateHikeQuartersLeft -= 1;
+  s.pendingEventLogs = []; // this quarter's events, held back until close so they log/display before the summary
+
+  showTimeOverlay();
+  setTimePhase('Running the quarter…', 8);
+
+  setTimeout(() => {
+    setTimePhase('Reading the market…', 35);
+    let macroFired = null;
+    if (Math.random() < CONFIG.macroBaseChance) {
+      macroFired = MACRO_EVENTS[Math.floor(Math.random() * MACRO_EVENTS.length)];
+    }
+
+    setTimeout(() => {
+      const proceedToOps = () => {
+        setTimePhase('Running day-to-day operations…', 65);
+        setTimeout(() => {
+          let firedrillFired = null;
+          if (Math.random() < CONFIG.firedrillBaseChance) {
+            firedrillFired = pickWeighted(FIREDRILLS, s);
+          }
+          const closeOutQuarter = () => {
+            setTimePhase('Closing the books…', 92);
+            setTimeout(() => {
+              hideTimeOverlay();
+              finishQuarterMath();
+              document.getElementById('advanceBtn').disabled = false;
+              const topBarEl = document.getElementById('topBar');
+              topBarEl.classList.add('stat-flash');
+              setTimeout(() => topBarEl.classList.remove('stat-flash'), 900);
+              // Always show the normal quarter-close review, win/loss/ongoing alike — a game-
+              // ending quarter is still a quarter that closed. The end-of-game overlay (if any)
+              // is deferred until the review is dismissed (see showQuarterReview's Continue
+              // handler), so a Series A clear or a bankruptcy is a second, separate beat rather
+              // than replacing the quarter's own summary. Also sets up cleanly for allowing play
+              // to continue past the gate later, since every quarter close behaves the same way.
+              showQuarterReview(state);
+            }, 450);
+          };
+          if (firedrillFired) {
+            hideTimeOverlay(); // hand off to the firedrill modal
+            sfxFiredrill();
+            showFiredrill(firedrillFired, () => {
+              showTimeOverlay();
+              setTimePhase('Handling the fallout…', 80);
+              closeOutQuarter();
+            });
+          } else {
+            closeOutQuarter();
+          }
+        }, 450);
+      };
+
+      if (macroFired) {
+        const before = snapshotStats(s);
+        macroFired.apply(s);
+        const delta = diffStats(before, snapshotStats(s));
+        const deltaHtml = delta ? ` <span class="log-delta">(${delta})</span>` : '';
+        s.pendingEventLogs.push({ msg: `<b>Macro:</b> ${macroFired.title} — ${macroFired.desc}${deltaHtml}`, cls: 'macro' });
+        flashMacroEvent(macroFired); // interrupts the progress bar to surface the event
+        sfxMacro();
+        setTimeout(proceedToOps, 900);
+      } else {
+        proceedToOps();
+      }
+    }, 450);
+  }, 400);
+}
+
+function finishQuarterMath() {
+  const s = state;
+  const t = s.tracks;
+  const mrrStart = s.mrr;
+
+  // Snapshot every metric the review slideshow displays, BEFORE this quarter mutates them —
+  // this becomes "last quarter's value" for the QoQ deltas shown throughout the review.
+  // A plain object copy (lastPnL copied by reference is fine — finishQuarterMath always
+  // builds a brand-new lastPnL object below rather than mutating the old one in place).
+  s.prevQuarterSnapshot = {
+    mrr: s.mrr,
+    lastGrowthPct: s.lastGrowthPct,
+    _lastNRR: s._lastNRR,
+    lastGRR: s.lastGRR,
+    lastChurn: s.lastChurn,
+    techDebt: s.techDebt,
+    nps: s.nps,
+    investorConfidence: s.investorConfidence,
+    cash: s.cash,
+    lastCAC: s.lastCAC,
+    lastLTV: s.lastLTV,
+    lastLTVCAC: s.lastLTVCAC,
+    lastCACPayback: s.lastCACPayback,
+    customers: s.customers,
+    lastARPA: s.lastARPA,
+    lastPnL: s.lastPnL,
+  };
+
+  // over-extension penalty: sales outrunning product+cs support
+  const overExtended = t.sales > (t.product + t.cs + 2);
+
+  // churn
+  let churn = CONFIG.baseChurnQuarterly
+    - t.cs * 0.04
+    - t.product * 0.015
+    + (s.techDebt > 50 ? (s.techDebt - 50) / 100 * 0.5 : 0)
+    + s.macro.churnAdd
+    + (overExtended ? 0.005 : 0);
+  churn = clamp(churn, 0.01, 0.5);
+  s.churnHistory.push(churn);
+
+  // upsell / expansion — land-and-expand motion; strong enough that a CS-heavy specialist can grow through it
+  const upsell = mrrStart * (t.cs * 0.012);
+
+  // NRR (existing-customer revenue retention, excludes new bookings)
+  const nrr = mrrStart > 1 ? ((mrrStart - mrrStart * churn + upsell) / mrrStart) * 100 : 0;
+  s._lastNRR = nrr;
+
+  // new bookings — sales is the direct engine, but word-of-mouth (product-led/PLG motion) and customer
+  // referrals (CS-led/advocacy motion) are real secondary channels, giving specialists outside Sales
+  // something to actually grow through instead of a hard ARR ceiling no matter how much they invest
+  const wordOfMouth = (s.nps - 50) * 40;
+  const referrals = t.cs * 300;
+  let newBookings = (t.sales * 3000 + t.product * 650 + wordOfMouth + referrals) * s.macro.growthMult;
+  if (overExtended) newBookings *= 0.8;
+  newBookings = Math.max(0, newBookings);
+
+  const mrrEnd = (mrrStart - mrrStart * churn + upsell) + newBookings;
+  s.mrr = Math.max(0, mrrEnd);
+  s.lastGrowthPct = mrrStart > 1 ? ((s.mrr - mrrStart) / mrrStart) * 100 : 0;
+
+  // ---- customers, GRR, P&L, GTM metrics ----
+  const churnedMRR = mrrStart * churn;
+  const grr = mrrStart > 1 ? clamp(((mrrStart - churnedMRR) / mrrStart) * 100, 0, 100) : 100;
+
+  const customersStart = s.customers;
+  const arpaStart = customersStart > 0 ? mrrStart / customersStart : CONFIG.startARPA;
+  const newCustomers = arpaStart > 0 ? newBookings / arpaStart : 0;
+  const customersEnd = Math.max(1, customersStart * (1 - churn) + newCustomers);
+
+  const revenue = ((mrrStart + s.mrr) / 2) * 3; // avg MRR over the quarter x 3 months
+  const hostingCost = revenue * CONFIG.hostingCostPct;
+  const csCost = t.cs * CONFIG.trackCostMonthly.cs * 3;
+  const cogs = hostingCost + csCost;
+  const grossProfit = revenue - cogs;
+  const grossMarginPct = revenue > 0 ? (grossProfit / revenue) * 100 : 0;
+
+  const opexDiscount = clamp(t.ops * 0.02, 0, 0.2); // Ops track = company-wide efficiency lever
+  const rnd = t.product * CONFIG.trackCostMonthly.product * 3 * (1 - opexDiscount);
+  const sm = t.sales * CONFIG.trackCostMonthly.sales * 3 * (1 - opexDiscount);
+  const ga = (t.ops * CONFIG.trackCostMonthly.ops * 3 + CONFIG.baseOverheadMonthly * 3) * (1 - opexDiscount);
+  const opex = rnd + sm + ga;
+  const operatingIncome = grossProfit - opex;
+
+  const monthlyChurnApprox = churn / 3;
+  const cac = newCustomers > 0.5 ? sm / newCustomers : null;
+  const marginForLtv = Math.max(0, grossMarginPct); // negative margin = no lifetime value being created, not "negative value"
+  const ltv = (arpaStart > 0 && monthlyChurnApprox > 0.001)
+    ? (arpaStart * (marginForLtv / 100)) / monthlyChurnApprox : null;
+  const ltvCac = (ltv != null && cac != null && cac > 0) ? ltv / cac : null;
+  const cacPayback = (cac != null && arpaStart > 0 && grossMarginPct > 0)
+    ? cac / (arpaStart * (grossMarginPct / 100)) : null;
+
+  s.customers = Math.round(customersEnd);
+  s.lastARPA = s.customers > 0 ? s.mrr / s.customers : arpaStart;
+  s.lastGRR = grr;
+  s.lastChurn = churn;
+  s.lastCAC = cac;
+  s.lastLTV = ltv;
+  s.lastLTVCAC = ltvCac;
+  s.lastCACPayback = cacPayback;
+  s.lastPnL = { revenue, hostingCost, csCost, cogs, grossProfit, grossMarginPct, rnd, sm, ga, opex, operatingIncome };
+
+  // cash moves by the actual operating result for the quarter (revenue net of all costs)
+  s.cash += operatingIncome;
+
+  // tech debt drift
+  s.techDebt = clamp(s.techDebt + (t.sales * 1.5 - t.product * 3), 0, 100);
+
+  // NPS drift — Product's contribution is doubled vs. the original tuning: a genuinely great product
+  // delights users on its own, not just via support. This is what makes product-led growth (heavy
+  // Product investment driving word-of-mouth bookings) a real path instead of a dead end.
+  s.nps = clamp(s.nps + (t.cs * 1.5 + t.product * 1.0 - t.sales * 0.5), 0, 100);
+
+  // investor confidence drift — growth is the dominant signal, but a board also notices a collapsing
+  // product (tech debt) or a collapsing customer base (NPS) even while growth still looks fine
+  s.investorConfidence = clamp(
+    s.investorConfidence
+      + (s.lastGrowthPct >= 15 ? 5 : -5)
+      + (t.ops * 0.5)
+      + (s.nps < 30 ? -3 : 0)
+      + (s.techDebt > 70 ? -3 : 0)
+      + s.macro.confidenceDrift,
+    0, 100
+  );
+  s.macro.confidenceDrift = 0;
+
+  s.quarter += 1;
+
+  // Logged in this order deliberately: log() unshifts (newest at top), so logging the summary
+  // first and the buffered events after puts the events ABOVE the summary in the feed — i.e.
+  // reading top to bottom within this quarter's cluster shows what happened before the result
+  // it produced, not the other way around. Cross-quarter order (newest quarter still on top) is
+  // unaffected since this whole cluster is unshifted together.
+  log(s, `<b>Quarter ${s.quarter} results:</b> MRR ${fmtMoney(mrrStart)} &rarr; ${fmtMoney(s.mrr)} (${fmtPct(s.lastGrowthPct)}), churn ${(churn*100).toFixed(1)}%, NRR ${nrr.toFixed(0)}%, operating income ${fmtMoney(operatingIncome)}`);
+  for (let i = s.pendingEventLogs.length - 1; i >= 0; i--) {
+    log(s, s.pendingEventLogs[i].msg, s.pendingEventLogs[i].cls);
+  }
+
+  render();
+  checkEndConditions();
+}
+
+function checkEndConditions() {
+  const s = state;
+  if (s.cash <= 0) {
+    endGame(false, 'cash');
+    return;
+  }
+  if (s.quarter >= CONFIG.maxQuarters) {
+    const gate = CONFIG.seriesAGate;
+    const arr = s.mrr * 12;
+    const passed = arr >= gate.arr && s.lastGrowthPct >= gate.growthPct && s._lastNRR >= gate.nrr && s.investorConfidence >= gate.investorConfidence;
+    endGame(passed, passed ? null : 'gate');
+  }
+}
+
+// Per-criterion breakdown of the Series A gate — used so a failed run shows exactly which
+// bar(s) were missed and by how much, instead of forcing every failure through a single
+// prose line. Also used to fix a real bug: postmortem() previously fell back to a cash-ran-out
+// narrative any time no single stat was in crisis territory, even when the actual failure
+// reason was the quarter-6 gate check and cash was perfectly healthy.
+function gateChecklist(s) {
+  const gate = CONFIG.seriesAGate;
+  const arr = s.mrr * 12;
+  const nrrVal = s._lastNRR != null ? s._lastNRR : 0;
+  return [
+    { label: 'ARR', pass: arr >= gate.arr, actual: fmtMoney(arr), need: fmtMoney(gate.arr) + '+',
+      gapText: arr < gate.arr ? `${fmtMoney(gate.arr - arr)} short` : null },
+    { label: 'QoQ Growth', pass: s.lastGrowthPct >= gate.growthPct, actual: fmtPct(s.lastGrowthPct), need: gate.growthPct + '%+',
+      gapText: s.lastGrowthPct < gate.growthPct ? `${(gate.growthPct - s.lastGrowthPct).toFixed(1)}pt short` : null },
+    { label: 'NRR', pass: nrrVal >= gate.nrr, actual: nrrVal.toFixed(0) + '%', need: gate.nrr + '%+',
+      gapText: nrrVal < gate.nrr ? `${(gate.nrr - nrrVal).toFixed(0)}pt short` : null },
+    { label: 'Investor Confidence', pass: s.investorConfidence >= gate.investorConfidence, actual: s.investorConfidence.toFixed(0), need: gate.investorConfidence + '+',
+      gapText: s.investorConfidence < gate.investorConfidence ? `${(gate.investorConfidence - s.investorConfidence).toFixed(0)}pt short` : null },
+  ];
+}
+function gateChecklistHtml(s) {
+  const rows = gateChecklist(s);
+  return `<div class="gate-checklist">${rows.map(r => `
+    <div class="gate-check-row ${r.pass ? 'good' : 'bad'}">
+      <span class="gate-check-icon">${r.pass ? '\u2713' : '\u2717'}</span>
+      <span class="gate-check-label">${r.label}</span>
+      <span class="gate-check-value">${r.actual} <span class="gate-check-need">(need ${r.need})</span></span>
+      ${r.gapText ? `<span class="gate-check-gap">${r.gapText}</span>` : ''}
+    </div>`).join('')}</div>`;
+}
+// Compact version for the always-visible Company Vitals panel — feedback: the ARR progress
+// bar alone made it easy to feel "on track" while Growth/NRR/Confidence quietly failed (a
+// real playtest loss: cleared ARR comfortably, missed on growth and NRR, felt like a surprise).
+// Same four criteria as gateChecklistHtml, just as small pass/fail chips instead of full rows.
+function gateStatusCompactHtml(s) {
+  const rows = gateChecklist(s);
+  const short = { 'ARR': 'ARR', 'QoQ Growth': 'Growth', 'NRR': 'NRR', 'Investor Confidence': 'Confidence' };
+  return `<div class="gate-compact-row">${rows.map(r =>
+    `<span class="gate-compact-chip ${r.pass ? 'good' : 'bad'}" title="${r.label}: ${r.actual} (need ${r.need})">${r.pass ? '\u2713' : '\u2717'} ${short[r.label] || r.label}</span>`
+  ).join('')}</div>`;
+}
+
+function postmortem(s, reason) {
+  const avgChurn = s.churnHistory.length ? s.churnHistory.reduce((a,b)=>a+b,0) / s.churnHistory.length : 0;
+  if (s.techDebt >= 70) return 'Root cause: runaway technical debt. Outages became routine and eroded customer trust faster than the team could patch it.';
+  if (s.nps <= 25) return 'Root cause: customer sentiment collapse. Support and product quality couldn\'t keep pace with the growth the team was chasing.';
+  if (avgChurn > 0.20) return 'Root cause: a churn spiral quietly ate every dollar of new growth, quarter after quarter.';
+  if (s.investorConfidence <= 20) return 'Root cause: the board lost confidence before the metrics had a real chance to recover.';
+
+  if (reason === 'cash') {
+    return 'Root cause: cash ran out before the business found a repeatable growth engine — the classic "ran out of runway" story, even though the real problem usually started earlier.';
+  }
+
+  // reason === 'gate': no single stat was in crisis territory, so the real story is which
+  // specific bar(s) the numbers didn't clear — never blame cash here, it wasn't the failure.
+  const missed = gateChecklist(s).filter(r => !r.pass);
+  if (missed.length === 0) {
+    return 'Root cause: unclear — every gate condition actually reads as met. If you\'re seeing this, it\'s worth flagging as a bug.';
+  }
+  if (missed.length === 1 && missed[0].label === 'ARR') {
+    return `Root cause: everything else was healthy — growth, retention, and the board were all where they needed to be. The business simply hadn't compounded to ${fmtMoney(CONFIG.seriesAGate.arr)} ARR yet. Cash was never the issue; it just needed more runway or a faster growth engine than the 6-quarter window allowed.`;
+  }
+  return `Root cause: no single crisis — cash, product, and customer sentiment all held up fine. The gate wasn't cleared on ${missed.map(r => r.label).join(' and ')} specifically (see the breakdown above).`;
+}
+
+function endGame(won, reason) {
+  const s = state;
+  s.over = true;
+  const arr = s.mrr * 12;
+  const modal = document.getElementById('endModal');
+  if (won) {
+    modal.innerHTML = `
+      <h2 class="good">Series A Raised</h2>
+      <div class="verdict">You cleared the gate at ${fmtMoney(arr)} ARR, ${fmtPct(s.lastGrowthPct)} QoQ growth, ${s._lastNRR.toFixed(0)}% NRR, and ${s.investorConfidence.toFixed(0)}/100 investor confidence.</div>
+      <div class="postmortem">Real-world context: only about 1 in 10 venture-funded startups reach $10M ARR at all. You cleared the hardest gate.</div>
+      <button id="resetBtn" onclick="resetGame()">Play Again</button>
+    `;
+  } else if (reason === 'cash') {
+    modal.innerHTML = `
+      <h2 class="bad">Out of Cash — Quarter ${s.quarter}</h2>
+      <div class="verdict">The proximate cause is always the same: the bank account hit zero. Here's where the Series A criteria stood at the time:</div>
+      ${gateChecklistHtml(s)}
+      <div class="postmortem">${postmortem(s, reason)}</div>
+      <button id="resetBtn" onclick="resetGame()">Play Again</button>
+    `;
+  } else {
+    modal.innerHTML = `
+      <h2 class="bad">Failed to Raise Series A</h2>
+      <div class="verdict">At quarter ${CONFIG.maxQuarters}, here's exactly where the gate wasn't cleared:</div>
+      ${gateChecklistHtml(s)}
+      <div class="postmortem">${postmortem(s, reason)}</div>
+      <button id="resetBtn" onclick="resetGame()">Play Again</button>
+    `;
+  }
+  // Deliberately not shown here — the quarter review modal (which now always runs first, see
+  // closeOutQuarter) reveals this overlay from its own Continue button once dismissed, so a
+  // win/loss reads as "quarter closed, then here's what it meant" rather than skipping the
+  // normal close-of-quarter beat.
+}
+
+/* =========================================================
+   FIREDRILL MODAL
+   ========================================================= */
+function showFiredrill(fd, onDone) {
+  const modal = document.getElementById('firedrillModal');
+  modal.innerHTML = `
+    <div class="tag">${fd.tag}</div>
+    <h3>${fd.title}</h3>
+    <p class="desc">${fd.desc}</p>
+    ${fd.options.map((opt, i) => `
+      <button class="choice" onclick="resolveFiredrill(${i})">
+        ${opt.label}
+        <small>${opt.sub}</small>
+      </button>
+    `).join('')}
+  `;
+  window._activeFiredrill = fd;
+  window._activeFiredrillDone = onDone;
+  document.getElementById('firedrillOverlay').classList.add('show');
+}
+
+window.resolveFiredrill = function(i) {
+  const fd = window._activeFiredrill;
+  const s = state;
+  const before = snapshotStats(s);
+  const note = fd.options[i].effect(s) || '';
+  const delta = diffStats(before, snapshotStats(s));
+  const deltaHtml = delta ? ` <span class="log-delta">(${delta})</span>` : '';
+  s.pendingEventLogs.push({ msg: `<b>${fd.title} &rarr; ${fd.options[i].label}.</b> ${note}${deltaHtml}`, cls: 'firedrill' });
+  document.getElementById('firedrillOverlay').classList.remove('show');
+  const done = window._activeFiredrillDone;
+  window._activeFiredrill = null;
+  window._activeFiredrillDone = null;
+  done();
+};
+
+/* =========================================================
+   INIT
+   ========================================================= */
+/* =========================================================
+   SOUND — small synthesized SFX via Web Audio API. Deliberately no
+   external audio files (keeps this a single-file prototype); every
+   sound is a couple of oscillator tones generated on the fly. Muted
+   by the person via the toggle in the header; fails silently if the
+   browser blocks/lacks Web Audio rather than throwing.
+   ========================================================= */
+let audioCtx = null;
+let soundEnabled = true;
+function getAudioCtx() {
+  if (!audioCtx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    audioCtx = new AC();
+  }
+  return audioCtx;
+}
+function playTone(freq, duration, opts) {
+  if (!soundEnabled) return;
+  opts = opts || {};
+  try {
+    const ctx = getAudioCtx();
+    if (!ctx) return;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = opts.type || 'sine';
+    osc.frequency.value = freq;
+    const vol = opts.volume != null ? opts.volume : 0.08;
+    gain.gain.setValueAtTime(vol, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + duration);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + duration);
+  } catch (e) { /* Web Audio unavailable — fail silently, sound is non-essential */ }
+}
+function sfxAdd() { playTone(520, 0.05, { volume: 0.045 }); }
+function sfxRemove() { playTone(320, 0.05, { volume: 0.045 }); }
+function sfxCommit() { playTone(392, 0.09, { volume: 0.09 }); setTimeout(() => playTone(523, 0.16, { volume: 0.09 }), 90); }
+function sfxFiredrill() { playTone(220, 0.18, { type: 'sawtooth', volume: 0.06 }); setTimeout(() => playTone(196, 0.24, { type: 'sawtooth', volume: 0.06 }), 140); }
+function sfxMacro() { playTone(660, 0.14, { volume: 0.06 }); }
+function sfxWin() { [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => playTone(f, 0.24, { volume: 0.09 }), i * 110)); }
+function sfxLose() { [392, 349, 311].forEach((f, i) => setTimeout(() => playTone(f, 0.32, { type: 'triangle', volume: 0.08 }), i * 170)); }
+
+window.toggleSound = function() {
+  soundEnabled = !soundEnabled;
+  document.getElementById('soundToggleBtn').textContent = soundEnabled ? '\u{1F50A}' : '\u{1F507}';
+  if (soundEnabled) playTone(660, 0.06, { volume: 0.05 });
+};
+
+window.resetGame = function() {
+  state = freshState();
+  document.getElementById('endOverlay').classList.remove('show');
+  render();
+};
+
+function handleAdvanceClick() {
+  const s = state;
+  if (s.pointsRemaining > 0 && !confirmSkipPoints) {
+    confirmSkipPoints = true;
+    render(); // swaps the points-left text for the warning, per feedback
+    return;
+  }
+  confirmSkipPoints = false;
+  sfxCommit();
+  beginQuarterSequence();
+}
+document.getElementById('advanceBtn').addEventListener('click', handleAdvanceClick);
+resetGame();
+</script>
+</body>
+</html>
